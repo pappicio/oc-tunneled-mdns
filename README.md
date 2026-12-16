@@ -16,7 +16,7 @@ oc-plugin install https://github.com/pappicio/oc-tunneled-mdns.git
 ```
 
 1. Configures the SBC, like the SoC plugin: installs only the missing packages, then once with sudo (`sbc/setup-root.sh`): hostname `opencreatorsbc`, mDNS in `systemd-resolved` and as NetworkManager default, a sudo rule limited to the supervisor's commands. Creates `~/printer_data/config/klipper_mode_monitor/config.json` if missing. **No systemd services**: the supervisor (`bin/sbc_mdns_supervisor.py`) is an oc-plugin startup item, started at boot by `oc-plugin-boot.service`. Every 60 s it re-enables mDNS on the LAN interfaces, checks `opencreatorsbc.local` (restarts `systemd-resolved` if needed) and keeps `creator_ip` in sync (restarting `klipper-mode-monitor` when it changes). Logs: `oc-plugin logs oc-tunneled-mdns`.
-2. Asks whether to install `opencreator-mdns` on the Creator 5 too: IP (default: found via mDNS), SSH port (22), user (default `opencreator`). Over SSH it runs `oc-plugin install` on the Creator (or re-applies it if already installed), without asking about the SBC again.
+2. If `opencreatorsoc.local` already answers, the Creator part is skipped. Otherwise asks whether to install `opencreator-mdns` on the Creator 5: IP, SSH port (22), user (default `opencreator`). Over SSH it runs `oc-plugin install` on the Creator (or re-applies it if already installed), without asking about the SBC again.
 
 When installed from the Creator (`opencreator-mdns` installer), the oc-plugin manager and this plugin are installed here automatically.
 

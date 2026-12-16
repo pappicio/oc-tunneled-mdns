@@ -1,7 +1,7 @@
 {
   "id": "oc-tunneled-mdns",
   "name": "OpenCreator Tunneled mDNS (SBC)",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "SBC side of OpenCreator mDNS: announces opencreatorsbc.local and keeps creator_ip in sync. Can install opencreator-mdns on the Creator 5 over SSH.",
   "author": "OpenCreator Community",
   "requires": {

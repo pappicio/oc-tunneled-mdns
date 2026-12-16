@@ -77,15 +77,14 @@ SOC_IP="$(resolvectl query -4 --legend=no "$SOC_HOSTNAME" 2>/dev/null |
 say ""
 say "===== CREATOR 5 (SoC) ====="
 if [ -n "$SOC_IP" ]; then
-    say "Creator found: $SOC_HOSTNAME ($SOC_IP)"
-    ask "Install/refresh opencreator-mdns on the Creator over SSH? [y/N]: " "n"
-else
-    say "No Creator answering as $SOC_HOSTNAME."
-    ask "Install opencreator-mdns on the Creator 5 over SSH? [y/N]: " "n"
+    say "[OK] Creator already answering: $SOC_HOSTNAME ($SOC_IP), nothing to install there."
+    exit 0
 fi
+say "No Creator answering as $SOC_HOSTNAME."
+ask "Install opencreator-mdns on the Creator 5 over SSH? [y/N]: " "n"
 case "$ANSWER" in y|Y|yes|YES|Yes) ;; *) say "Creator part skipped."; exit 0 ;; esac
 
-ask "Creator IP address [${SOC_IP:-none}]: " "$SOC_IP"
+ask "Creator IP address: " ""
 SSH_HOST="$ANSWER"
 [ -n "$SSH_HOST" ] || { say "ERROR: IP address is required."; exit 0; }
 ask "SSH port [22]: " "22"
