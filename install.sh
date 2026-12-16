@@ -1,19 +1,23 @@
 #!/bin/sh
 # oc-tunneled-mdns: SBC side of OpenCreator mDNS (run by oc-plugin on the SBC, as the normal user).
-#  1. runs sbc/sbc-mdns-setup.sh with sudo (hostname opencreatorsbc, mDNS, creator_ip sync)
-#  2. unless OC_MDNS_NO_PEER=1, offers to install opencreator-mdns on the Creator 5 (SoC) over SSH
+#  1. root part once with sudo (sbc/setup-root.sh): missing packages, hostname, mDNS config, sudo rule
+#  2. creates klipper_mode_monitor/config.json if missing, checks the supervisor once
+#     (the supervisor itself is an oc-plugin startup item: bin/mdns-service.sh)
+#  3. unless OC_MDNS_NO_PEER=1, offers to install opencreator-mdns on the Creator 5 (SoC) over SSH
 set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-SETUP="$SCRIPT_DIR/sbc/sbc-mdns-setup.sh"
-
+SETUP="$SCRIPT_DIR/sbc/setup-root.sh"
+SUPERVISOR="$SCRIPT_DIR/bin/sbc_mdns_supervisor.py"
+CONFIG_DIR="${OC_CONFIG_DIR:-$HOME/printer_data/config}"
+MONITOR_CONFIG="$CONFIG_DIR/klipper_mode_monitor/config.json"
 SOC_PLUGIN_URL="${OC_MDNS_SOC_URL:-https://github.com/pappicio/opencreator-mdns.git}"
 SOC_HOSTNAME="opencreatorsoc.local"
 SOC_DEFAULT_USER="${OC_MDNS_SOC_USER:-opencreator}"
 
 [ ! -d /usr/data/opencreator ] || { echo "ERROR: this plugin is for the SBC; on the Creator 5 install opencreator-mdns"; exit 1; }
 [ "$(id -u)" != 0 ] || { echo "ERROR: don't run as root (oc-plugin runs it as your user, sudo is asked)"; exit 1; }
-[ -f "$SETUP" ] || { echo "ERROR: missing $SETUP"; exit 1; }
+for f in "$SETUP" "$SUPERVISOR"; do [ -f "$f" ] || { echo "ERROR: missing $f"; exit 1; }; done
 
 if ( : < /dev/tty ) 2>/dev/null; then HAVE_TTY=1; else HAVE_TTY=0; fi
 
@@ -26,17 +30,40 @@ ask() {
     [ -n "$ANSWER" ] || ANSWER="${2:-}"
 }
 
-# ---- 1. SBC setup -------------------------------------------------------------
+# ---- 1. root part ---------------------------------------------------------------
+USER_NAME="$(id -un)"
 if [ "$HAVE_TTY" = 1 ]; then
     say ">>> oc-tunneled-mdns: configuring this SBC (sudo password if asked)"
-    sudo sh "$SETUP" "${OC_MDNS_CREATOR_IP:-}" < /dev/tty
+    sudo sh "$SETUP" "$USER_NAME" < /dev/tty
 else
-    sudo -n sh "$SETUP" "${OC_MDNS_CREATOR_IP:-}" ||
+    sudo -n sh "$SETUP" "$USER_NAME" ||
         { echo "ERROR: sudo needs a password: run 'oc-plugin install' from an SSH terminal"; exit 1; }
 fi
-say "[OK] SBC mDNS configured: opencreatorsbc.local"
 
-# ---- 2. Creator 5 (SoC) over SSH ---------------------------------------------
+# ---- 2. mode monitor config + one supervisor check ------------------------------
+chmod 755 "$SCRIPT_DIR/bin/mdns-service.sh" "$SUPERVISOR" 2>/dev/null || true
+if [ ! -f "$MONITOR_CONFIG" ]; then
+    CREATOR_IP="${OC_MDNS_CREATOR_IP:-}"
+    echo "$CREATOR_IP" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' ||
+        CREATOR_IP="$(resolvectl query -4 --legend=no opencreatorsoc.local 2>/dev/null |
+            grep -Eo '[0-9]{1,3}(\.[0-9]{1,3}){3}' | head -n 1 || true)"
+    if [ -n "$CREATOR_IP" ]; then
+        mkdir -p "$(dirname "$MONITOR_CONFIG")"
+        printf '{\n    "creator_ip": "%s"\n}\n' "$CREATOR_IP" > "$MONITOR_CONFIG"
+        echo "Created $MONITOR_CONFIG (creator_ip $CREATOR_IP)"
+    else
+        echo "WARNING: Creator IP unknown: $MONITOR_CONFIG not created"
+    fi
+fi
+
+sleep 2
+if python3 "$SUPERVISOR" --once; then
+    say "[OK] SBC mDNS: opencreatorsbc.local"
+else
+    say "WARNING: opencreatorsbc.local not resolving yet; the supervisor keeps retrying (oc-plugin logs oc-tunneled-mdns)"
+fi
+
+# ---- 3. Creator 5 (SoC) over SSH ---------------------------------------------
 [ "${OC_MDNS_NO_PEER:-}" != 1 ] || exit 0
 
 if [ "$HAVE_TTY" != 1 ]; then

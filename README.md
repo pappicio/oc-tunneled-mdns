@@ -15,7 +15,7 @@ On the SBC, as your normal user (not sudo):
 oc-plugin install https://github.com/pappicio/oc-tunneled-mdns.git
 ```
 
-1. Configures the SBC with sudo (`sbc/sbc-mdns-setup.sh`): hostname `opencreatorsbc`, mDNS in `systemd-resolved` (`sbc-mdns.service` + NetworkManager dispatcher), `sbc-creator-ip.timer` that keeps `creator_ip` in `~/printer_data/config/klipper_mode_monitor/config.json`.
+1. Configures the SBC, like the SoC plugin: installs only the missing packages, then once with sudo (`sbc/setup-root.sh`): hostname `opencreatorsbc`, mDNS in `systemd-resolved` and as NetworkManager default, a sudo rule limited to the supervisor's commands. Creates `~/printer_data/config/klipper_mode_monitor/config.json` if missing. **No systemd services**: the supervisor (`bin/sbc_mdns_supervisor.py`) is an oc-plugin startup item, started at boot by `oc-plugin-boot.service`. Every 60 s it re-enables mDNS on the LAN interfaces, checks `opencreatorsbc.local` (restarts `systemd-resolved` if needed) and keeps `creator_ip` in sync (restarting `klipper-mode-monitor` when it changes). Logs: `oc-plugin logs oc-tunneled-mdns`.
 2. Asks whether to install `opencreator-mdns` on the Creator 5 too: IP (default: found via mDNS), SSH port (22), user (default `opencreator`). Over SSH it runs `oc-plugin install` on the Creator (or re-applies it if already installed), without asking about the SBC again.
 
 When installed from the Creator (`opencreator-mdns` installer), the oc-plugin manager and this plugin are installed here automatically.
@@ -28,15 +28,18 @@ Prompts and passwords go through `/dev/tty`: run it from an SSH terminal.
 
 | File | |
 |---|---|
-| `/usr/local/sbin/sbc-mdns-apply.py`, `/usr/local/sbin/sbc-creator-ip-sync.py` | helpers |
-| `sbc-mdns.service`, `sbc-creator-ip.service`, `sbc-creator-ip.timer` | systemd |
-| `/etc/NetworkManager/dispatcher.d/90-sbc-mdns`, `/etc/systemd/resolved.conf.d/90-sbc-mdns.conf` | network |
-| `~/printer_data/config/klipper_mode_monitor/config.json` (`creator_ip`) | created if missing |
-| `/var/backups/sbc-mdns/<date>/` | backups |
+| `/etc/sudoers.d/oc-tunneled-mdns` | `resolvectl mdns`, `resolvectl flush-caches`, restart of `systemd-resolved` and `klipper-mode-monitor`, without password |
+| `/etc/systemd/resolved.conf.d/90-oc-tunneled-mdns.conf` | `MulticastDNS=yes` |
+| `/etc/NetworkManager/conf.d/90-oc-tunneled-mdns.conf` | mDNS on for every connection |
+| `/etc/hostname`, `/etc/hosts` | `opencreatorsbc` |
+| `~/printer_data/config/klipper_mode_monitor/config.json` | `creator_ip`, created if missing |
+| `/var/backups/oc-tunneled-mdns/<date>/` | backups |
+
+The services of the old `raspberry-mdns` installer (`sbc-mdns.service`, `sbc-creator-ip.*`, dispatcher, helpers) are removed if found.
 
 ## Uninstall
 
-`oc-plugin remove oc-tunneled-mdns` removes the services and helpers. Hostname and resolved mDNS config stay.
+`oc-plugin remove oc-tunneled-mdns` stops the supervisor and removes the sudo rule and the NetworkManager default. Hostname and resolved mDNS config stay.
 
 ## License
 
