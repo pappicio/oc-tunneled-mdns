@@ -2,6 +2,9 @@
 
 SBC side of [OpenCreator mDNS](https://github.com/pappicio/opencreator-mdns), as an OpenCreator plugin for the SBC used in **Tunneled Mode** (Raspberry Pi / Radxa / Orange Pi). Requires the [OC plugin manager for SBC](https://github.com/pappicio/oc-plugin-manager-for-SBC-).
 
+> **Disclaimer:** use this plugin at your own risk. The author takes no responsibility for any damage to the printer,
+> to prints, to property or to people caused by using it.
+
 | Device | Hostname |
 |---|---|
 | Creator 5 | `opencreatorsoc.local` |
