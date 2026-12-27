@@ -88,7 +88,7 @@ TMP="$(mktemp)"
 cat > "$TMP" <<EOF
 # oc-tunneled-mdns supervisor (oc-plugin startup item, runs as $PLUGIN_USER)
 $PLUGIN_USER ALL=(root) NOPASSWD: $RESOLVECTL mdns *, $RESOLVECTL flush-caches, \\
-    $SYSTEMCTL restart systemd-resolved.service, $SYSTEMCTL restart klipper-mode-monitor.service$IPV6
+    $SYSTEMCTL restart systemd-resolved.service$IPV6
 EOF
 visudo -cf "$TMP" >/dev/null || { rm -f "$TMP"; fail "invalid sudoers rule"; }
 install -m 0440 -o root -g root "$TMP" "$SUDOERS"

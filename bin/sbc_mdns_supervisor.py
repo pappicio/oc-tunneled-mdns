@@ -6,10 +6,8 @@ Runs as the normal user. Every 60 s:
   - turns IPv6 off on those same interfaces: the Creator answers for IPv4 only, and every program that asks for its IPv6
     too waits 15-20 s for nothing. Only where there is an IPv4 address. To keep IPv6: touch ~/.oc-keep-ipv6
   - checks that opencreatorsbc.local resolves to this SBC; if not, restarts systemd-resolved (max 180 s)
-  - keeps creator_ip in <config>/klipper_mode_monitor/config.json equal to the Creator's IP
-    (found as opencreatorsoc.local) and restarts klipper-mode-monitor when it changes
 
-  --once   one check (mDNS + creator_ip) and exit: 0 ok, 1 mDNS not ok
+  --once   one check of mDNS and exit: 0 ok, 1 mDNS not ok
 """
 import ipaddress
 import json
@@ -22,15 +20,11 @@ import threading
 import time
 
 HOSTNAME = "opencreatorsbc.local"
-CREATOR = "opencreatorsoc.local"
-MONITOR_SERVICE = "klipper-mode-monitor.service"
 CHECK_INTERVAL = 60
 RETRY_INTERVAL = 10
 RETRY_DURATION = 180
 RESTART_DELAY = 3
 
-CONFIG_DIR = os.environ.get("OC_CONFIG_DIR") or os.path.expanduser("~/printer_data/config")
-MONITOR_CONFIG = os.path.join(CONFIG_DIR, "klipper_mode_monitor", "config.json")
 KEEP_IPV6 = os.path.expanduser("~/.oc-keep-ipv6")
 IPV6_OFF = os.path.expanduser("~/printer_data/.oc-ipv6-off")      # the interfaces turned off here, for the uninstall
 IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
@@ -171,46 +165,6 @@ def recover():
     return False
 
 
-# ---- creator_ip -----------------------------------------------------------------
-
-def resolve_creator():
-    for cmd in (["resolvectl", "query", "-4", "--legend=no", CREATOR], ["getent", "ahostsv4", CREATOR]):
-        match = IPV4.search(run(cmd, timeout=15).stdout)
-        if match:
-            return match.group(0)
-    return None
-
-
-def sync_creator_ip():
-    """Only touches creator_ip, only when it changed; never creates the file."""
-    if not os.path.isfile(MONITOR_CONFIG):
-        return
-    try:
-        with open(MONITOR_CONFIG) as stream:
-            data = json.load(stream)
-    except (OSError, ValueError) as exc:
-        log("[WARN] %s unreadable, not touching it: %s" % (MONITOR_CONFIG, exc))
-        return
-    if not isinstance(data, dict) or data.get("creator_ip") == CREATOR:
-        return
-    ip = resolve_creator()
-    if not ip or data.get("creator_ip") == ip:
-        return
-    data["creator_ip"] = ip
-    tmp = MONITOR_CONFIG + ".tmp"
-    mode = os.stat(MONITOR_CONFIG).st_mode & 0o777
-    with open(tmp, "w") as stream:
-        json.dump(data, stream, indent=4)
-        stream.write("\n")
-    os.chmod(tmp, mode)
-    os.replace(tmp, MONITOR_CONFIG)
-    log("[OK] creator_ip set to %s" % ip)
-    if run(["systemctl", "is-active", "--quiet", MONITOR_SERVICE]).returncode == 0:
-        result = root("systemctl", "restart", MONITOR_SERVICE)
-        log("[OK] %s restarted" % MONITOR_SERVICE if result.returncode == 0
-            else "[ERROR] %s restart failed: %s" % (MONITOR_SERVICE, result.stdout.strip()))
-
-
 # ---- main -----------------------------------------------------------------------
 
 def main():
@@ -218,16 +172,13 @@ def main():
     signal.signal(signal.SIGINT, lambda *_: stop_event.set())
 
     if "--once" in sys.argv:
-        ok = check_mdns(True)
-        sync_creator_ip()
-        return 0 if ok else 1
+        return 0 if check_mdns(True) else 1
 
     log("[INFO] oc-tunneled-mdns supervisor started")
     first = True
     while not stop_event.is_set():
         if not check_mdns(first):
             recover()
-        sync_creator_ip()
         first = False
         stop_event.wait(CHECK_INTERVAL)
     log("[INFO] supervisor stopped")
