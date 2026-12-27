@@ -5,6 +5,7 @@
   "description": "SBC side of OpenCreator mDNS: announces opencreatorsbc.local and keeps creator_ip in sync. Can install opencreator-mdns on the Creator 5 over SSH.",
   "author": "OpenCreator Community",
   "requires": {
+    "models": ["Creator5", "Creator5Pro"],
     "modes": ["sbc"]
   },
   "startup": [
