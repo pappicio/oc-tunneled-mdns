@@ -32,7 +32,6 @@ else
 fi
 
 # ---- 2. mode monitor config + one supervisor check ------------------------------
-chmod 755 "$SCRIPT_DIR/bin/mdns-service.sh" "$SUPERVISOR" 2>/dev/null || true
 if [ ! -f "$MONITOR_CONFIG" ]; then
     CREATOR_IP="${OC_MDNS_CREATOR_IP:-}"
     echo "$CREATOR_IP" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' ||

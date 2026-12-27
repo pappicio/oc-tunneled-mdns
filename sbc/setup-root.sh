@@ -76,11 +76,19 @@ fi
 # ---- sudo rule: only the commands the supervisor needs ------------------------
 RESOLVECTL="$(command -v resolvectl)"
 SYSTEMCTL="$(command -v systemctl)"
+SYSCTL="$(command -v sysctl || echo /usr/sbin/sysctl)"
+# one exact command for each network card: no wildcards here
+IPV6=""
+for path in /sys/class/net/*; do
+    [ -e "$path/device" ] || [ -e "$path/wireless" ] || continue
+    case "${path##*/}" in *[!A-Za-z0-9_-]*) continue ;; esac
+    IPV6="$IPV6, $SYSCTL -w net.ipv6.conf.${path##*/}.disable_ipv6\\=1"
+done
 TMP="$(mktemp)"
 cat > "$TMP" <<EOF
 # oc-tunneled-mdns supervisor (oc-plugin startup item, runs as $PLUGIN_USER)
 $PLUGIN_USER ALL=(root) NOPASSWD: $RESOLVECTL mdns *, $RESOLVECTL flush-caches, \\
-    $SYSTEMCTL restart systemd-resolved.service, $SYSTEMCTL restart klipper-mode-monitor.service
+    $SYSTEMCTL restart systemd-resolved.service, $SYSTEMCTL restart klipper-mode-monitor.service$IPV6
 EOF
 visudo -cf "$TMP" >/dev/null || { rm -f "$TMP"; fail "invalid sudoers rule"; }
 install -m 0440 -o root -g root "$TMP" "$SUDOERS"
