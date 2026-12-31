@@ -1,5 +1,7 @@
 # oc-tunneled-mdns
 
+> **Not needed any more.** The OpenCreator plugins find each other with OpenCreator's own link (`oc-plugin link`). When all of them are up to date on both machines they remove this plugin.
+
 SBC side of [OpenCreator mDNS](https://github.com/pappicio/opencreator-mdns), as an OpenCreator plugin for the SBC used in **Tunneled Mode** (Raspberry Pi / Radxa / Orange Pi). Requires the [OC plugin manager for SBC](https://github.com/pappicio/oc-plugin-manager-for-SBC-).
 
 > **Disclaimer:** use this plugin at your own risk. The author takes no responsibility for any damage to the printer,
