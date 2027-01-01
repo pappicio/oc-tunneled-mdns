@@ -2,7 +2,7 @@
   "id": "oc-tunneled-mdns",
   "name": "OpenCreator Tunneled mDNS (SBC)",
   "version": "1.1.6",
-  "description": "SBC side of OpenCreator mDNS: announces opencreatorsbc.local. Can install opencreator-mdns on the Creator 5 over SSH.",
+  "description": "SBC side of OpenCreator mDNS: announces opencreatorsbc.local. Can install opencreator-mdns on the Creator 5 over SSH. Provided as is, without any warranty: the author accepts no liability of any kind for any damage. Whoever installs or uses it does so at their own risk and under their own full responsibility.",
   "author": "OpenCreator Community",
   "requires": {
     "models": ["Creator5", "Creator5Pro"],
